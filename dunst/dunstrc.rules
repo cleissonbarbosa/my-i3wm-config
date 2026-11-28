@@ -10,10 +10,15 @@
     timeout = 2
 
 # The theme switcher and the screenshot tool are one-shot confirmations.
+# One section per app: dunst matches appname as a single glob, not a list.
 [transient-tools]
     appname = "theme-switcher"
     history_ignore = yes
     timeout = 3
+
+[transient-screenshot]
+    appname = "screenshot"
+    history_ignore = yes
 
 # Never let a fullscreen game or video get covered by a notification;
 # they are queued and shown once you leave fullscreen.

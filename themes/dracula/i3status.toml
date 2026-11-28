@@ -1,12 +1,28 @@
 [theme]
-theme = "dracula"
+theme = "plain"
 [theme.overrides]
-# Transparent idle background so the frosted bar shows through: $barBackground
-# (themes/<name>/i3.conf) carries an alpha channel and picom blurs the dock,
-# but an opaque idle_bg would paint over it and leave only the workspace side
-# frosted. Colored states (info/good/warning/critical) keep their pill.
-idle_bg = "#00000000"
+# Every block background repeats $barBackground (themes/<name>/i3.conf), alpha
+# included, so the bar is one flat surface from the workspaces to the tray.
+# i3bar paints a block's background over the bar without blending: a
+# "transparent" #00000000 does not let the bar show through, it punches a
+# black box into it. State is carried by the text colour alone: a pill behind
+# only the blocks that happen to be in a state read as stray arrows on an
+# otherwise flat bar.
+idle_bg = "#282a36cc"
+idle_fg = "#f8f8f2"
+info_bg = "#282a36cc"
+# Cyan, not Dracula's "blue" (#6272a4): that one is the comment colour and is
+# too dim to read as a state on the bar.
+info_fg = "#8be9fd"
+good_bg = "#282a36cc"
+good_fg = "#50fa7b"
+warning_bg = "#282a36cc"
+warning_fg = "#f1fa8c"
+critical_bg = "#282a36cc"
+critical_fg = "#ff5555"
 alternating_tint_bg = "#00000000"
 alternating_tint_fg = "#00000000"
-separator_bg = "auto"
-separator_fg = "auto"
+# No separator glyph: the blocks are spaced by their own padding.
+separator = ""
+separator_bg = "#282a36cc"
+separator_fg = "#00000000"

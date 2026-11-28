@@ -4,10 +4,12 @@
     # Show notifications on the monitor where the mouse pointer is
     follow = mouse
 
-    # Anchor the stack just under the i3bar (bar height 25 + a 15px gap)
-    # instead of letting dunst pick a default corner.
+    # Anchor the stack 10px in from the top-right corner of the work area
+    # (10 from the screen edge, 28 + 10 below the i3bar) instead of letting
+    # dunst pick a default corner. 10px is i3's `gaps inner`, so the stack
+    # lines up with the tiled window under it.
     origin = top-right
-    offset = 15x42
+    offset = 10x38
     width = (300, 440)
     height = 320
 
@@ -35,9 +37,11 @@
     sticky_history = yes
     history_length = 30
 
-    # A touch of transparency so picom's dual_kawase blur has something to
-    # work with (see the Dunst rule in picom.conf).
-    transparency = 12
+    # The translucency picom's blur needs (see the Dunst rule in picom.conf)
+    # comes from the alpha in each `background` of themes/<name>/dunst.conf,
+    # not from here: `transparency` fades the whole window, so the text and
+    # the frame went see-through together with the background.
+    transparency = 0
     separator_height = 2
     padding = 12
     corner_radius = 12
@@ -48,6 +52,8 @@
     # Progress bar (used by the volume/brightness OSD)
     progress_bar = true
     progress_bar_height = 8
+    # Half the height: fully rounded ends, like the sliders in the dashboard.
+    progress_bar_corner_radius = 4
     progress_bar_frame_width = 0
     progress_bar_min_width = 180
     progress_bar_max_width = 400
@@ -57,6 +63,9 @@
     icon_position = left
     min_icon_size = 24
     max_icon_size = 48
+    # Album art and avatars arrive as square bitmaps; soften them to sit with
+    # the rounded card they are drawn on.
+    icon_corner_radius = 6
     # icon_theme is set per rice in themes/<name>/dunst.conf
     enable_recursive_icon_lookup = true
 

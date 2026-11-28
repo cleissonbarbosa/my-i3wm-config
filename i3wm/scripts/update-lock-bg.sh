@@ -23,6 +23,16 @@ for img in "$@"; do
   [[ -n "$img" && -f "$img" ]] && images+=("$img")
 done
 
+# No image given: a rice may pin a lock wallpaper of its own (LOCK_WALLPAPER
+# in themes/<name>/colors.sh). The slideshow calls this with no arguments after
+# every swap, and must not replace a pinned picture with whatever it drew.
+colors="$HOME/.config/rice-theme/colors.sh"
+if (( ${#images[@]} == 0 )) && [[ -r "$colors" ]]; then
+  # shellcheck disable=SC1090
+  pinned=$(. "$colors" 2>/dev/null; printf '%s' "${LOCK_WALLPAPER:-}")
+  [[ -n "$pinned" && -f "$pinned" ]] && images+=("$pinned")
+fi
+
 if (( ${#images[@]} == 0 )); then
   while IFS= read -r img; do
     [[ -f "$img" ]] && images+=("$img")
@@ -50,10 +60,16 @@ if (( ${#monitors[@]} == 0 )) || [[ -z "$screen" ]]; then
 fi
 
 mkdir -p "$cache_dir"
-tmpdir=$(mktemp -d)
-trap 'rm -rf "$tmpdir"' EXIT
+# Rendered next to the final file and renamed into place, so i3lock never
+# opens a half-written image (the slideshow and the theme switcher may both be
+# running this at the same moment).
+tmp_out="$cache_dir/.bg.$$.png"
+trap 'rm -f "$tmp_out"' EXIT
 
-convert -size "$screen" xc:black "$tmpdir/canvas.png"
+# One convert for the whole screen. Writing a PNG per monitor and compositing
+# them one by one spent two thirds of the run encoding and re-reading
+# intermediate files (1.9s against 0.6s for two 1080p monitors).
+args=(-size "$screen" xc:black)
 
 i=0
 for geom in "${monitors[@]}"; do
@@ -61,13 +77,23 @@ for geom in "${monitors[@]}"; do
   offset=+${geom#*+}                # +0+0  /  +1920+0
   img=${images[i % ${#images[@]}]}
 
-  convert "$img" -resize "${size}^" -gravity center -extent "$size" \
-    -blur 0x10 "$tmpdir/monitor-$i.png"
-  composite -geometry "$offset" "$tmpdir/monitor-$i.png" \
-    "$tmpdir/canvas.png" "$tmpdir/canvas.png"
+  # Blurred at a quarter of the size and scaled back up, which is
+  # indistinguishable from a full-size `-blur 0x10`. Then darkened by 30%, so
+  # the clock and the ring read on a bright wallpaper too.
+  # -gravity is reset after the group: settings made inside the parentheses
+  # stay in force outside them, and the offset below counts from the corner.
+  args+=(
+    \( "$img" -resize "${size}^" -gravity center -extent "$size"
+       -scale 25% -blur 0x2.5 -resize 400% -extent "$size"
+       -fill black -colorize 30% \)
+    -gravity northwest -geometry "$offset" -composite
+  )
 
   i=$((i + 1))
 done
 
-mv "$tmpdir/canvas.png" "$out"
+# Light compression: a larger file, but this runs after every wallpaper swap
+# and zlib at its default level cost more than the rest of the pipeline.
+convert "${args[@]}" -define png:compression-level=1 "$tmp_out" || exit 1
+mv "$tmp_out" "$out"
 echo "Lock background cached: $out (${screen}, ${#monitors[@]} monitor(s))"

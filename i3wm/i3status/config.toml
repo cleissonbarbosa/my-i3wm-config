@@ -1,82 +1,129 @@
 # >>> i3status theme (managed by themes/theme-switcher.sh — do not edit) >>>
 [theme]
-theme = "ctp-mocha"
+theme = "plain"
 [theme.overrides]
-# Transparent idle background so the frosted bar shows through: $barBackground
-# (themes/<name>/i3.conf) carries an alpha channel and picom blurs the dock,
-# but an opaque idle_bg would paint over it and leave only the workspace side
-# frosted. Colored states (info/good/warning/critical) keep their pill.
-idle_bg = "#00000000"
+# Every block background repeats $barBackground (themes/<name>/i3.conf), alpha
+# included, so the bar is one flat surface from the workspaces to the tray.
+# i3bar paints a block's background over the bar without blending: a
+# "transparent" #00000000 does not let the bar show through, it punches a
+# black box into it. State is carried by the text colour alone: a pill behind
+# only the blocks that happen to be in a state read as stray arrows on an
+# otherwise flat bar.
+idle_bg = "#1e1e2ecc"
+idle_fg = "#cdd6f4"
+info_bg = "#1e1e2ecc"
+info_fg = "#89b4fa"
+good_bg = "#1e1e2ecc"
+good_fg = "#a6e3a1"
+warning_bg = "#1e1e2ecc"
+warning_fg = "#f9e2af"
+critical_bg = "#1e1e2ecc"
+critical_fg = "#f38ba8"
 alternating_tint_bg = "#00000000"
 alternating_tint_fg = "#00000000"
-separator_bg = "auto"
-separator_fg = "auto"
+# No separator glyph: the blocks are spaced by their own padding.
+separator = ""
+separator_bg = "#1e1e2ecc"
+separator_fg = "#00000000"
 # <<< i3status theme <<<
 
 [icons]
 icons = "material-nf" # Nerd Font glyphs (provided by JetBrainsMono Nerd Font, already required by this setup)
 
 # Blocks are laid out left to right in declaration order and pushed against the
-# right edge of the bar: system stats first, clock and tray last.
+# right edge of the bar: system stats first, clock and power last.
+#
+# The bar only shows what is worth a glance. Anything that is fine stays out
+# of it (no pending updates, disks with room to spare) and the detail behind a
+# number is one click away: right click on memory/CPU, middle click on the
+# network block, left click on the weather.
 
-# Pending apt updates. i3status-rs keeps its own package database under
-# /tmp/i3rs-apt, so this never needs root and never touches the system lists.
+# Pending apt updates, hidden while there is nothing to install. i3status-rs
+# keeps its own package database under /tmp/i3rs-apt, so this never needs root
+# and never touches the system lists.
 [[block]]
 block = "packages"
 package_manager = ["apt"]
 interval = 3600
 format = " $icon $total "
+format_up_to_date = ""
 warning_updates_regex = "(linux|linux-lts|linux-zen)"
 critical_updates_regex = "(zorin|nvidia)"
 [[block.click]]
 button = "left"
 cmd = "wezterm start -- sh -c 'sudo apt update && sudo apt upgrade; read -r -p \"Enter para fechar\"'"
 
+# Disks: each one shows up only while it is running low (under 20% free, red
+# under 10%) and stays out of the bar otherwise. See disk-free.sh. The eww
+# dashboard ($mod+o) always shows how full / is.
 [[block]]
-block = "disk_space"
-path = "/home"
-info_type = "available"
-format = " $icon Home: $available "
-interval = 20
+block = "custom"
+command = "~/.config/i3/scripts/disk-free.sh --low-only /home Home"
+json = true
+hide_when_empty = true
+format = " $icon $text "
+interval = 60
 [[block.click]]
 button = "left"
 cmd = "xdg-open $HOME"
 
-
+# Secondary SSD: also disappears while the drive is not mounted (the stock
+# disk_space block would show a statvfs error, or silently report the free
+# space of / if the empty mountpoint directory is still there).
+# $USER, not a literal name: udisks mounts removable drives under
+# /media/<user>/, and this file is published.
 [[block]]
-block = "disk_space"
-path = "/"
-info_type = "available"
-format = " $icon Root: $available "
-interval = 20
+block = "custom"
+command = "~/.config/i3/scripts/disk-free.sh --low-only /media/$USER/SSDM2 SSDM2"
+json = true
+hide_when_empty = true
+format = " $icon $text "
+interval = 60
 [[block.click]]
 button = "left"
-cmd = "xdg-open $HOME"
+cmd = "xdg-open /media/$USER/SSDM2"
+
+[[block]]
+block = "custom"
+command = "~/.config/i3/scripts/disk-free.sh --low-only / Root"
+json = true
+hide_when_empty = true
+format = " $icon $text "
+interval = 60
+[[block.click]]
+button = "left"
+cmd = "xdg-open /"
 
 [[block]]
 block = "memory"
-format = " $icon $mem_used.eng(prefix:Mi)/$mem_total.eng(prefix:Mi)($mem_used_percents.eng(w:2)) "
-format_alt = " MEMORY LOW: $mem_free "
+format = " $icon $mem_used.eng(prefix:Mi) "
+format_alt = " $icon $mem_used.eng(prefix:Mi)/$mem_total.eng(prefix:Mi) ($mem_used_percents.eng(w:2)) "
 interval = 5
 warning_mem = 70
 critical_mem = 90
 [[block.click]]
 button = "left"
 cmd = "wezterm start -- btop"
+[[block.click]]
+button = "right"
+action = "toggle_format"
 
 [[block]]
 block = "cpu"
 format = " $icon $utilization "
-format_alt = " CPU: $utilization "
+format_alt = " $icon $utilization $frequency "
 interval = 5
 [[block.click]]
 button = "left"
 cmd = "wezterm start -- btop"
+[[block.click]]
+button = "right"
+action = "toggle_format"
 
 # GPU block requires nvidia-smi to be installed and in PATH
 [[block]]
 block = "nvidia_gpu"
-format = " $icon $utilization/$temperature "
+format = " $icon $utilization $temperature "
 interval = 5
 [[block.click]]
 button = "left"
@@ -86,8 +133,8 @@ cmd = "wezterm start -- watch -n1 nvidia-smi"
 block = "net"
 # No "device" set: the block auto-detects the interface of the default route.
 # Pin it with e.g. device = "enp7s0" if auto-detection picks the wrong one.
-format = " $icon ED: $graph_down($speed_down) "
-format_alt = " $icon EU: $graph_up($speed_up) "
+format = " ^icon_net_down $speed_down.eng(prefix:K) "
+format_alt = " ^icon_net_down $speed_down.eng(prefix:K) ^icon_net_up $speed_up.eng(prefix:K) "
 interval = 5
 [[block.click]]
 button = "left"
@@ -95,11 +142,15 @@ cmd = "~/.local/bin/rofi_wifi.sh"
 [[block.click]]
 button = "right"
 cmd = "nm-connection-editor"
+[[block.click]]
+button = "middle"
+action = "toggle_format"
 
 [[block]]
 block = "weather"
 autolocate = true
-format = " $icon $weather ($location) $temp "
+format = " $icon $temp "
+format_alt = " $icon $weather ($location) $temp "
 [block.service]
 name = "metno"
 
@@ -110,6 +161,34 @@ step_width = 3
 [[block.click]]
 button = "right"
 cmd = "pavucontrol"
+
+# Privacy: an icon per kind of capture in progress — microphone, audio from
+# an output, PipeWire screen capture, webcam — hidden while nothing captures
+# anything. Left click switches to the variant that also names who is
+# capturing what. The pipewire driver is an optional compile-time feature:
+# i3status-rs must be built with --features pipewire.
+# Browsers sharing the screen in a call are NOT seen here on X11 (they read
+# the screen straight from X, not through PipeWire): the next block covers
+# that.
+# pavucontrol's level meters record every source while its window is open;
+# its node is named after the (translated) application name.
+[[block]]
+block = "privacy"
+[[block.driver]]
+name = "v4l"
+[[block.driver]]
+name = "pipewire"
+exclude_input = ["PulseAudio Volume Control", "Controle de volume do PulseAudio"]
+
+# Screen sharing from Brave/Chrome (Meet, Slack huddles in the browser...):
+# the site sharing the screen, hidden otherwise. See screen-share.sh.
+[[block]]
+block = "custom"
+command = "~/.config/i3/scripts/screen-share.sh"
+persistent = true
+json = true
+hide_when_empty = true
+format = " $icon $text "
 
 # Do-not-disturb indicator: left click pauses/resumes dunst, right click
 # reopens the notification history.
@@ -124,30 +203,37 @@ action = "toggle_paused"
 button = "right"
 cmd = "~/.local/bin/dunst-history.sh"
 
+# Pomodoro timer: left click starts it (scroll to pick the task length, break
+# length and count, click to confirm) and pauses it; middle click stops it.
+# The start of each break and of each work period is announced through dunst.
+[[block]]
+block = "pomodoro"
+notify_cmd = "notify-send -a pomodoro '{msg}'"
+blocking_cmd = false
+
+# No seconds: a clock that ticks redraws the whole bar, on both monitors, once
+# a second — and picom re-blurs the frosted dock every time. The dashboard
+# (left click) has the seconds for when they matter.
+# 60 is exact, not "up to a minute late": i3status-rs aligns the tick to the
+# wall clock (second % interval == 0), so it fires as the minute turns.
 [[block]]
 block = "time"
-interval = 1
+interval = 60
 [block.format]
-full = " $icon $timestamp.datetime(f:'%a %d-%m-%Y %R:%S', l:pt_BR) "
+full = " $icon $timestamp.datetime(f:'%a %d %b %R', l:pt_BR) "
 short = " $icon $timestamp.datetime(f:%R) "
 [[block.click]]
 button = "left"
 cmd = "eww open --toggle dashboard"
 
+# Power: opens the same themed rofi menu as $mod+p, instead of a second menu
+# with its own look living inside the bar. The command prints nothing; the
+# glyph (nf-md-power) is the whole block.
 [[block]]
-block = "menu"
-text = "   "
-[[block.items]]
-display = " -&gt;   Lock    &lt;-"
-cmd = "loginctl lock-session"
-[[block.items]]
-display = " -&gt;   Sleep   &lt;-"
-cmd = "systemctl suspend"
-[[block.items]]
-display = " -&gt; Power Off &lt;-"
-cmd = "poweroff"
-confirm_msg = "Are you sure you want to power off?"
-[[block.items]]
-display = " -&gt;  Reboot   &lt;-"
-cmd = "reboot"
-confirm_msg = "Are you sure you want to reboot?"
+block = "custom"
+command = "true"
+interval = "once"
+format = " \U000F0425 "
+[[block.click]]
+button = "left"
+cmd = "~/.local/bin/rofi_powermenu.sh"

@@ -28,6 +28,13 @@ if [[ -f "$HOME/.cache/i3lock/bg.png" ]]; then
   bg_args=(--image "$HOME/.cache/i3lock/bg.png" --fill)
 fi
 
+# Everything drawn inside the ring has to fit its 230px inner diameter (radius
+# 120, ring 10) in a monospace face, 0.6em per glyph: the clock is five glyphs
+# at 56px (168px), the date fourteen at 16px (134px), and the status strings,
+# at i3lock's default 28px, are kept to twelve glyphs (202px). A longer string
+# or a full weekday name spills over the ring.
+# Positions are text baselines: the clock sits 8px below the ring's centre and
+# the date 34px under it, which centres the pair.
 exec i3lock \
   "${bg_args[@]}" \
   --insidever-color="${SELECTION}${alpha}" \
@@ -49,13 +56,17 @@ exec i3lock \
   --screen 1 \
   --clock \
   --indicator \
-  --time-str="%H:%M:%S" \
-  --date-str="%A %e %B %Y" \
-  --verif-text="Checking..." \
-  --wrong-text="Wrong pswd" \
-  --noinput="No Input" \
-  --lock-text="Locking..." \
-  --lockfailed="Lock Failed" \
+  --time-str="%H:%M" \
+  --time-size=56 \
+  --time-pos="ix:iy+8" \
+  --date-str="%a, %d de %b" \
+  --date-size=16 \
+  --date-pos="tx:ty+34" \
+  --verif-text="Verificando…" \
+  --wrong-text="Senha errada" \
+  --noinput="Sem entrada" \
+  --lock-text="Bloqueando…" \
+  --lockfailed="Não bloqueou" \
   --radius=120 \
   --ring-width=10 \
   --pass-media-keys \

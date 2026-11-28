@@ -19,7 +19,7 @@
 window {
     background-color: @bg;
     border:           2px;
-    border-radius:    14px;
+    border-radius:    12px;   /* same as the Rofi rule in picom.conf */
     border-color:     @accent;
     width:            38%;
     padding:          14px;
@@ -72,15 +72,17 @@ element normal.urgent   { text-color: @urgent; }
 element normal.active   { text-color: @accent; }
 element alternate.normal { text-color: @fg; }
 
+/* The selected row is a tinted surface with accent text, the same treatment as
+   the input bar, instead of a solid accent slab across the whole panel. */
 element selected.normal,
 element selected.active {
-    background-color: @accent;
-    text-color:       @bg-solid;
+    background-color: @bg-alt;
+    text-color:       @accent;
 }
 
 element selected.urgent {
-    background-color: @urgent;
-    text-color:       @bg-solid;
+    background-color: @bg-alt;
+    text-color:       @urgent;
 }
 
 element-icon {

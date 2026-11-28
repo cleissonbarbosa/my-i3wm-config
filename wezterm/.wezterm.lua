@@ -14,7 +14,7 @@ config.inactive_pane_hsb = {
   saturation = 1.0,
   brightness = 1.0, -- Keeps the inactive pane at the same brightness as the active one
 }
--- Not zero: picom rounds this window with a 12px radius (corner-radius in
+-- Not zero: picom rounds this window with an 8px radius (corner-radius in
 -- picom.conf), and with no padding that radius bites into the first and last
 -- glyph of the corner rows.
 config.window_padding = {

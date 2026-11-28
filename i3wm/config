@@ -25,6 +25,8 @@ set $accent #cba6f7
 
 font pango:JetBrainsMono Nerd Font 8
 
+exec --no-startup-id snixembed --fork
+
 # Start XDG autostart .desktop files
 exec --no-startup-id dex --autostart --environment i3
 
@@ -38,9 +40,14 @@ exec_always --no-startup-id xsetroot -cursor_name left_ptr
 exec_always --no-startup-id xset r rate 250 40
 
 # Idle policy, made explicit instead of relying on X defaults:
-# blank the screen after 10 min (this is what triggers xss-lock below) and
-# power the monitors down after 15.
-exec_always --no-startup-id xset s 600 600
+# the X screen saver fires after 9m50s and xss-lock (below) starts dimming the
+# screen; one 10s saver cycle later it locks, i.e. at 10 min as before. The
+# monitors power down after 15.
+# noblank/noexpose: when the saver fires, the X server would otherwise paint
+# its own black window over everything and the dimming would never be seen.
+exec_always --no-startup-id xset s 590 10
+exec_always --no-startup-id xset s noblank
+exec_always --no-startup-id xset s noexpose
 exec_always --no-startup-id xset dpms 900 900 900
 
 # Lock screen: the i3lock-color invocation lives in a single script shared by
@@ -48,8 +55,11 @@ exec_always --no-startup-id xset dpms 900 900 900
 set $locker ~/.config/i3/scripts/lock-screen.sh
 
 # xss-lock grabs a logind suspend inhibit lock, so the screen is locked before
-# suspend as well.
-exec --no-startup-id xss-lock --transfer-sleep-lock -- $locker
+# suspend as well. The notifier (-n) fades the screen during the 10s before an
+# idle lock; any key or mouse movement cancels it and restores the brightness.
+# While a game is on screen (or GameMode is active) it resets the idle clock
+# instead: a controller sends no X input and the game would otherwise lock.
+exec --no-startup-id xss-lock --transfer-sleep-lock -n ~/.config/i3/scripts/dim-screen.sh -- $locker
 
 # Lock the screen manually
 bindsym $mod+Escape exec --no-startup-id loginctl lock-session
@@ -166,6 +176,13 @@ bindsym $mod+minus scratchpad show
 bindsym $mod+t exec --no-startup-id ~/.config/i3/scripts/dropdown-terminal.sh
 for_window [class="dropdown-terminal"] floating enable, resize set 70 ppt 65 ppt, move scratchpad, scratchpad show
 
+# More Quake-style scratchpads through scratch.sh <class> <command>: btop as a
+# process monitor, and a notes file. Any window whose class starts with
+# "scratch-" gets the same floating/scratchpad treatment and picom animation.
+bindsym $mod+x exec --no-startup-id ~/.config/i3/scripts/scratch.sh scratch-btop wezterm start --class scratch-btop -- btop
+bindsym $mod+z exec --no-startup-id ~/.config/i3/scripts/scratch.sh scratch-notes wezterm start --class scratch-notes -- nvim ~/notas.md
+for_window [class="^scratch-"] floating enable, resize set 70 ppt 65 ppt, move scratchpad, scratchpad show
+
 # ignore Libadwaita
 exec --no-startup-id systemctl --user set-environment ADW_DISABLE_PORTAL=1
 
@@ -175,6 +192,8 @@ bindsym $mod+Shift+s exec --no-startup-id XDG_CURRENT_DESKTOP=GNOME gnome-contro
 # Workspace labels: "<number> <icon>". The leading digits matter — every
 # binding below uses `workspace number $wsN`, which matches on them, so the
 # icons are cosmetic and the keys keep working.
+# These are the labels of *empty* workspaces: workspace-names.py renames a
+# workspace after the apps it holds ("3 󰨞 󰙴") and back again once it empties.
 set $ws1 "1 󰆍"
 set $ws2 "2 󰖟"
 set $ws3 "3 󰅴"
@@ -288,7 +307,7 @@ mode "$mode_gaps" {
         bindsym Shift+i gaps inner current minus 5
         bindsym o gaps outer current plus 5
         bindsym Shift+o gaps outer current minus 5
-        bindsym 0 gaps inner current set 10; gaps outer current set 5
+        bindsym 0 gaps inner current set 10; gaps outer current set 0
 
         bindsym Return mode "default"
         bindsym Escape mode "default"
@@ -297,20 +316,29 @@ bindsym $mod+Shift+g mode "$mode_gaps"
 
 
 # No title bars, but keep a thin border: with `pixel 0` the only focus cue is
-# the flashfocus flash, which is easy to miss on a dual-monitor setup.
-# smart_borders hides it again whenever a workspace holds a single window.
-# 4px, not 2px: picom masks the composited window (border included) with a
-# 12px rounded rect, and along the corner arc that mask eats everything thinner
-# than radius * (1 - 1/sqrt(2)) — 3.5px here. With a 2px border the accent line
-# simply vanished across each corner and left a dark notch. Measured: 2px
-# breaks over 5 rows, 3px over 2, 4px is continuous.
-default_border pixel 4
-default_floating_border pixel 4
+# picom's accent-coloured shadow (the focus glow), which is easy to miss on a
+# dual-monitor setup. smart_borders hides it again whenever a workspace holds
+# a single window.
+# 3px, and it goes together with picom's 8px corner radius: picom masks the
+# composited window (border included) with a rounded rect, and along the
+# corner arc that mask eats everything thinner than radius * (1 - 1/sqrt(2)),
+# 2.3px here. Any thinner and the accent line vanishes across each corner and
+# leaves a dark notch. Measured at radius 8: 2px breaks over 2 rows, 3px is
+# continuous. A rounder corner needs a thicker border: the earlier 12px radius
+# took 4px, and 3px with a 10px radius clears the threshold by so little that
+# the line is a tenth of a pixel thick at the corner.
+default_border pixel 3
+default_floating_border pixel 3
 smart_borders on
 
 
+# One spacing everywhere: `inner` is the gap between two windows and also
+# between a window and the screen edge, and `outer` is added to the edge only.
+# With outer 5 the edges sat at 15px against 10px between windows. Dunst's
+# offset and the eww dashboard use the same 10px, so a notification lines up
+# with the corner of the window under it.
 gaps inner 10
-gaps outer 5
+gaps outer 0
 
 smart_gaps on
 
@@ -344,7 +372,7 @@ for_window [title="(?i)^(open|save) (file|folder|as)"] floating enable, resize s
 
 # Picture-in-picture: float it, keep it visible on every workspace and park it
 # in the top-right corner of the current monitor.
-for_window [title="(?i)picture[- ]in[- ]picture"] floating enable, sticky enable, resize set 560 315, move position 1340 45
+for_window [title="(?i)picture[- ]in[- ]picture"] floating enable, sticky enable, resize set 560 315, move position 1340 48
 
 # Games: let them keep the size they ask for instead of being squeezed into
 # whatever tile happens to be free (Rocket League ended up in a 940x507 slot,
@@ -363,13 +391,22 @@ bar {
 
         font pango:JetBrainsMono Nerd Font 10
         tray_output primary
-        tray_padding 4
-        height 25
+        # 28px bar: i3bar's own height for this font (22px) plus 3px above and
+        # below. There is no `height` here on purpose — i3bar ignores it as
+        # soon as `padding` is set and falls back to the font height.
+        # The 8px at each end keep the first workspace button and the last
+        # tray icon off the screen edge.
+        # The solo-window rule in picom.conf, dunst's offset, the eww dashboard
+        # and the PiP rule above are all placed against those 28px.
+        padding 3px 8px
+        # 16px tray icons (28 - 2*6): most tray icons ship a 16px bitmap, and
+        # at the old 17px each one was upscaled by a pixel.
+        tray_padding 6
         position top
 
         # Equal-width workspace buttons instead of ones that jump around as
         # the label changes.
-        workspace_min_width 26
+        workspace_min_width 28
 
         # Scrolling over the bar switching workspaces is easy to trigger by
         # accident while reaching for a window.
@@ -403,6 +440,10 @@ exec_always --no-startup-id xrandr --output DP-0 --mode 1920x1080 --rate 144.00 
 # The wrapper is a no-op when autotiling is already running (its IPC connection
 # survives an in-place i3 restart, but exec_always fires on every reload).
 exec_always --no-startup-id ~/.config/i3/scripts/autotiling.sh
+
+# Dynamic workspace labels: app icons instead of a fixed glyph (see the $wsN
+# definitions). Event-driven over IPC; idempotent wrapper like autotiling's.
+exec_always --no-startup-id ~/.config/i3/scripts/workspace-names.sh
 
 # class                 border  bground text    indicator child_border
 # The focused border carries $accent, the same colour as focused_workspace in
@@ -452,9 +493,10 @@ bindsym $mod+Shift+comma exec --no-startup-id ~/.local/bin/dunst-dnd.sh
 # eww control-center dashboard
 bindsym $mod+o exec --no-startup-id sh -c 'command -v eww >/dev/null && eww open --toggle dashboard'
 
-# Save/restore workspace layout + programs (i3-resurrect)
-bindsym $mod+F9 exec --no-startup-id sh -c 'command -v i3-resurrect >/dev/null && i3-resurrect save && notify-send -a i3-resurrect "󰆓 Workspace salvo"'
-bindsym $mod+F10 exec --no-startup-id sh -c 'command -v i3-resurrect >/dev/null && i3-resurrect restore'
+# Save/restore workspace layout + programs (i3-resurrect). Keyed on the
+# workspace number, because the label changes with the apps on it.
+bindsym $mod+F9 exec --no-startup-id ~/.config/i3/scripts/workspace-resurrect.sh save
+bindsym $mod+F10 exec --no-startup-id ~/.config/i3/scripts/workspace-resurrect.sh restore
 
 # background images slideshow (guarded against duplicate instances)
 # exec_always so a config restart brings it back; the pidfile guard in the
@@ -466,15 +508,14 @@ exec --no-startup-id numlockx on
 # clipboard history daemon
 exec --no-startup-id sh -c 'command -v greenclip >/dev/null && greenclip daemon'
 
-# flash the window that receives focus (needs the compositor)
-exec --no-startup-id sh -c 'command -v flashfocus >/dev/null && flashfocus'
-
 # eww daemon (widgets)
 exec --no-startup-id sh -c 'command -v eww >/dev/null && eww daemon'
 
-# Compositor: kill any previous instance so an i3 restart picks up config changes
-# (the pause lets the old instance release the compositor selection / GLX context)
-exec_always --no-startup-id sh -c 'pkill -x picom; sleep 0.5; picom -b --config ~/.config/picom/picom.conf'
+# Compositor: start it once and leave it alone. picom watches its own config
+# file (inotify, including editors that save by rename) and reloads itself, so
+# killing it on every reload/theme switch only caused a black flash and a GL
+# context rebuild. To pick up a new picom binary: pkill -x picom; $mod+Shift+c.
+exec_always --no-startup-id sh -c 'pgrep -x picom >/dev/null || picom -b --config ~/.config/picom/picom.conf'
 
 # Screenshots via Spectacle. No daemon to start: every binding launches it on
 # demand. The clipboard modes go through screenshot.sh because Spectacle's own

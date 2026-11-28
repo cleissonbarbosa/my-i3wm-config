@@ -1,12 +1,26 @@
 [theme]
-theme = "nord-dark"
+theme = "plain"
 [theme.overrides]
-# Transparent idle background so the frosted bar shows through: $barBackground
-# (themes/<name>/i3.conf) carries an alpha channel and picom blurs the dock,
-# but an opaque idle_bg would paint over it and leave only the workspace side
-# frosted. Colored states (info/good/warning/critical) keep their pill.
-idle_bg = "#00000000"
+# Every block background repeats $barBackground (themes/<name>/i3.conf), alpha
+# included, so the bar is one flat surface from the workspaces to the tray.
+# i3bar paints a block's background over the bar without blending: a
+# "transparent" #00000000 does not let the bar show through, it punches a
+# black box into it. State is carried by the text colour alone: a pill behind
+# only the blocks that happen to be in a state read as stray arrows on an
+# otherwise flat bar.
+idle_bg = "#2e3440cc"
+idle_fg = "#d8dee9"
+info_bg = "#2e3440cc"
+info_fg = "#81a1c1"
+good_bg = "#2e3440cc"
+good_fg = "#a3be8c"
+warning_bg = "#2e3440cc"
+warning_fg = "#ebcb8b"
+critical_bg = "#2e3440cc"
+critical_fg = "#bf616a"
 alternating_tint_bg = "#00000000"
 alternating_tint_fg = "#00000000"
-separator_bg = "auto"
-separator_fg = "auto"
+# No separator glyph: the blocks are spaced by their own padding.
+separator = ""
+separator_bg = "#2e3440cc"
+separator_fg = "#00000000"

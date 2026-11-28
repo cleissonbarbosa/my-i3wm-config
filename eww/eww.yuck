@@ -1,7 +1,10 @@
 ;; Control-center dashboard, toggled with $mod+o (see i3 config).
 ;; Colors come from _colors.scss, managed by themes/theme-switcher.sh.
 
-(defpoll time-str :interval "1s" `date '+%H:%M:%S'`)
+;; The clock is formatted in its label from EWW_TIME, eww's own once-a-second
+;; variable: polling `date` for it was a fork every second for as long as the
+;; dashboard stayed open. The date keeps its poll, twice a minute, because
+;; `date` writes it in the system locale.
 (defpoll date-str :interval "30s" `date '+%A, %d de %B'`)
 ;; Computed from /proc/uptime rather than `uptime -p`, whose output is in
 ;; English regardless of the locale ("ligado há 43 minutes").
@@ -10,12 +13,16 @@
          if (d > 0) printf "%dd %dh", d, h;
          else if (h > 0) printf "%dh %dmin", h, m;
          else printf "%dmin", m}' /proc/uptime`)
-(defpoll music-str :interval "2s"
-  `playerctl metadata --format '{{artist}} — {{title}}' 2>/dev/null || echo ''`)
-(defpoll player-status :interval "2s" `playerctl status 2>/dev/null || echo 'Stopped'`)
+;; Event-driven: both scripts block until something changes (playerctl
+;; --follow, pactl subscribe) instead of being re-run every second or two, and
+;; the dashboard reacts immediately — the slider follows the volume keys and
+;; the card flips as soon as a track starts or stops.
+;; music = {"status", "text", "art"}; see scripts/music.sh.
+(deflisten music :initial '{"status":"Stopped","text":"","art":""}'
+  `~/.config/eww/scripts/music.sh`)
 ;; :initial keeps the sliders from being fed an empty string on the very first
 ;; frame, which eww rejects as "cannot parse float from empty string".
-(defpoll volume-pct :interval "1s" :initial "0" `~/.config/eww/scripts/volume.sh`)
+(deflisten volume-pct :initial "0" `~/.config/eww/scripts/volume.sh --follow`)
 (defpoll bright-pct :interval "2s" :initial "100"
   `~/.config/i3/scripts/brightness-osd.sh get`)
 (defpoll dnd-on :interval "2s" :initial "false" `dunstctl is-paused 2>/dev/null || echo false`)
@@ -32,7 +39,7 @@
   (box :class "dashboard" :orientation "v" :space-evenly false :spacing 14
     ;; Clock
     (box :class "clock" :orientation "v" :space-evenly false
-      (label :class "time" :text time-str)
+      (label :class "time" :text {formattime(EWW_TIME, "%H:%M:%S")})
       (label :class "date" :text date-str)
       (label :class "uptime" :text "󰅐 ligado há ${uptime-str}"))
 
@@ -47,7 +54,7 @@
           :onclick "~/.local/bin/dunst-dnd.sh"
           {dnd-on == "true" ? "󰂛" : "󰂚"})
         (button :class "qt" :tooltip "Próximo wallpaper"
-          :onclick "pkill -USR1 -f wallpaper-slideshow.sh" "󰸉")
+          :onclick "pkill -USR1 -f '[w]allpaper-slideshow.sh'" "󰸉")
         (button :class "qt" :tooltip "Tema atual: ${theme-name}"
           :onclick "eww close dashboard && ~/.local/bin/theme-switcher.sh" "󰏘")
         (button :class "qt" :tooltip "Atalhos do teclado"
@@ -55,15 +62,25 @@
         (button :class "qt" :tooltip "Captura de tela"
           :onclick "eww close dashboard && spectacle --region" "󰹑")))
 
-    ;; Music player
-    (box :class "card music" :orientation "v" :space-evenly false :spacing 6
-      (label :class "music-title" :limit-width 42
-        :text {music-str != "" ? music-str : "Nada tocando"})
-      (box :class "music-controls" :halign "center" :spacing 24 :space-evenly false
-        (button :class "music-btn" :onclick "playerctl previous" "󰒮")
-        (button :class "music-btn play" :onclick "playerctl play-pause"
-          {player-status == "Playing" ? "󰏤" : "󰐊"})
-        (button :class "music-btn" :onclick "playerctl next" "󰒭")))
+    ;; Music player: only takes up room while something is loaded. The
+    ;; revealer is a GTK transition, so the card slides open/closed without
+    ;; the compositor doing anything.
+    (revealer :transition "slidedown" :duration "300ms"
+      :reveal {music.status != "Stopped"}
+      (box :class "card music" :space-evenly false :spacing 12
+        ;; Players without artwork (e.g. some browser tabs) get a note glyph
+        ;; in the same 64px tile, so the text never jumps sideways.
+        (box :class "art" :width 64 :height 64 :valign "center"
+          :style {music.art != "" ? "background-image: url('file://${music.art}');" : ""}
+          (label :class "art-fallback" :hexpand true
+            :text {music.art != "" ? "" : "󰝚"}))
+        (box :orientation "v" :hexpand true :valign "center" :space-evenly false :spacing 6
+          (label :class "music-title" :xalign 0 :limit-width 25 :text {music.text})
+          (box :class "music-controls" :halign "start" :spacing 20 :space-evenly false
+            (button :class "music-btn" :onclick "playerctl previous" "󰒮")
+            (button :class "music-btn play" :onclick "playerctl play-pause"
+              {music.status == "Playing" ? "󰏤" : "󰐊"})
+            (button :class "music-btn" :onclick "playerctl next" "󰒭")))))
 
     ;; Volume / brightness sliders
     (box :class "card sliders" :orientation "v" :spacing 10 :space-evenly false
@@ -102,7 +119,14 @@
   :monitor 0
   :stacking "fg"
   :wm-ignore true
+  ;; Not resizable, so GTK keeps the X window at the content's natural size:
+  ;; otherwise the window stays tall after the music card slides shut, and
+  ;; picom frosts the empty transparent strip left under the panel.
+  :resizable false
   ;; With wm-ignore on X11, positive x pushes PAST the right anchor edge
   ;; (into the second monitor); negative x insets from it.
-  :geometry (geometry :x "-15px" :y "40px" :width "340px" :height "10px" :anchor "top right")
+  ;; 10px in from the top-right corner of the work area, the gap i3 leaves
+  ;; around tiled windows (gaps inner) and dunst's offset too: 10px from the
+  ;; screen edge, 28 + 10 below the bar.
+  :geometry (geometry :x "-10px" :y "38px" :width "340px" :height "10px" :anchor "top right")
   (dashboard))

@@ -1,23 +1,26 @@
-# Tokyo Night is not bundled with i3status-rs, so the palette is spelled out here.
 [theme]
 theme = "plain"
 [theme.overrides]
-# Transparent idle background so the frosted bar shows through: $barBackground
-# (themes/<name>/i3.conf) carries an alpha channel and picom blurs the dock,
-# but an opaque idle_bg would paint over it and leave only the workspace side
-# frosted. Colored states (info/good/warning/critical) keep their pill.
-idle_bg = "#00000000"
+# Every block background repeats $barBackground (themes/<name>/i3.conf), alpha
+# included, so the bar is one flat surface from the workspaces to the tray.
+# i3bar paints a block's background over the bar without blending: a
+# "transparent" #00000000 does not let the bar show through, it punches a
+# black box into it. State is carried by the text colour alone: a pill behind
+# only the blocks that happen to be in a state read as stray arrows on an
+# otherwise flat bar.
+idle_bg = "#1a1b26cc"
 idle_fg = "#c0caf5"
-info_bg = "#7aa2f7"
-info_fg = "#1a1b26"
-good_bg = "#9ece6a"
-good_fg = "#1a1b26"
-warning_bg = "#e0af68"
-warning_fg = "#1a1b26"
-critical_bg = "#f7768e"
-critical_fg = "#1a1b26"
+info_bg = "#1a1b26cc"
+info_fg = "#7aa2f7"
+good_bg = "#1a1b26cc"
+good_fg = "#9ece6a"
+warning_bg = "#1a1b26cc"
+warning_fg = "#e0af68"
+critical_bg = "#1a1b26cc"
+critical_fg = "#f7768e"
 alternating_tint_bg = "#00000000"
 alternating_tint_fg = "#00000000"
-separator = "\ue0b2"
-separator_bg = "auto"
-separator_fg = "auto"
+# No separator glyph: the blocks are spaced by their own padding.
+separator = ""
+separator_bg = "#1a1b26cc"
+separator_fg = "#00000000"

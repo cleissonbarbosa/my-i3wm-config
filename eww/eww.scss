@@ -35,12 +35,16 @@
   margin-top: 2px;
 }
 
+// Hover and toggle states cross-fade instead of snapping. The reset at the top
+// (`all: unset`) clears transitions too, so each button names its own. GTK only
+// runs them while the pointer is on the dashboard.
 .quick .qt {
   font-size: 18px;
   padding: 6px 10px;
   border-radius: 10px;
   background-color: $bg;
   color: $fg;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .quick .qt:hover {
@@ -63,9 +67,31 @@
   font-size: 13px;
 }
 
+// Album art: a box with a background image rather than an (image) widget,
+// because GTK only rounds the corners of a box.
+.music .art {
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  background-color: $bg;
+}
+
+.music .art-fallback {
+  font-size: 28px;
+  color: $accent;
+}
+
 .music-btn {
   font-size: 20px;
   padding: 0 6px;
+  transition: color 150ms ease;
+}
+
+// The transport buttons had no hover state at all.
+.music-btn:hover {
+  color: $accent;
 }
 
 .music-btn.play {
@@ -130,12 +156,23 @@
   padding: 4px 10px;
   border-radius: 8px;
   background-color: $bg-alt;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .power .pw.danger {
   color: $red;
 }
 
+// Dark glyph on the hover fill, as on the quick toggles: with the colour left
+// alone, the light glyph (or the red one) sat on a pastel accent and all but
+// disappeared.
 .power .pw:hover {
   background-color: $accent;
+  color: $bg;
+}
+
+// Reboot and power off fill with red, so the hover says what the click does.
+.power .pw.danger:hover {
+  background-color: $red;
+  color: $bg;
 }

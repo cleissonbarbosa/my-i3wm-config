@@ -8,8 +8,6 @@ TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 CONFIG_DIR_DEFAULT="$HOME/.config"
 LOCAL_BIN_DIR="$HOME/.local/bin"
 WALLPAPER_DEFAULT_DIR="$HOME/Pictures/desktop background"
-I3_ALTERNATING_LAYOUT_SUBMODULE_PATH="$SCRIPT_DIR/i3wm/scripts/i3-alternating-layout"
-I3_ALTERNATING_LAYOUT_SCRIPT="$I3_ALTERNATING_LAYOUT_SUBMODULE_PATH/alternating_layouts.py"
 
 INTERACTIVE=true
 INSTALL_DEPS=false
@@ -170,32 +168,6 @@ copy_dir() {
   log "Directory copied: $src -> $dest"
 }
 
-ensure_i3_alternating_layout_submodule() {
-  if [[ -f "$I3_ALTERNATING_LAYOUT_SCRIPT" ]]; then
-    return 0
-  fi
-
-  if ! command -v git >/dev/null 2>&1; then
-    log "git not found. Could not initialize the i3-alternating-layout submodule."
-    return 1
-  fi
-
-  if [[ ! -d "$SCRIPT_DIR/.git" ]]; then
-    log "Checkout without git metadata detected. Clone the repository with --recursive to include the i3-alternating-layout submodule."
-    return 1
-  fi
-
-  log "Initializing i3-alternating-layout submodule..."
-  git -C "$SCRIPT_DIR" submodule update --init --recursive -- i3wm/scripts/i3-alternating-layout
-
-  if [[ -f "$I3_ALTERNATING_LAYOUT_SCRIPT" ]]; then
-    return 0
-  fi
-
-  log "Could not load the i3-alternating-layout submodule."
-  return 1
-}
-
 install_apt_packages() {
   local -a packages=("$@")
   if [[ ${#packages[@]} -eq 0 ]]; then
@@ -232,29 +204,30 @@ install_greenclip() {
   fi
 }
 
-# Python-based rice tools (flash on focus, workspace save/restore, emoji picker).
+# Python-based rice tools (auto split direction, workspace save/restore, emoji
+# picker). autotiling pulls in i3ipc, which workspace-names.py also runs on.
 # An isolated venv avoids PEP 668 conflicts on modern Debian/Ubuntu releases.
 install_pip_tools() {
   if ! command -v python3 >/dev/null 2>&1; then
-    log "python3 not found. Install flashfocus, i3-resurrect, rofimoji and autotiling manually."
+    log "python3 not found. Install i3-resurrect, rofimoji and autotiling manually."
     return 1
   fi
 
   local venv_dir="$HOME/.local/share/my-i3wm-config/venv"
-  log "Installing flashfocus, i3-resurrect, rofimoji and autotiling in $venv_dir..."
+  log "Installing i3-resurrect, rofimoji and autotiling in $venv_dir..."
   ensure_dir "$(dirname "$venv_dir")"
   python3 -m venv "$venv_dir" || {
     log "Could not create the venv; install python3-venv and try again."
     return 1
   }
-  "$venv_dir/bin/python" -m pip install --quiet flashfocus i3-resurrect rofimoji autotiling || {
+  "$venv_dir/bin/python" -m pip install --quiet i3-resurrect rofimoji autotiling || {
     log "pip install failed inside $venv_dir."
     return 1
   }
 
   ensure_dir "$LOCAL_BIN_DIR"
   local command_name
-  for command_name in flashfocus i3-resurrect rofimoji autotiling; do
+  for command_name in i3-resurrect rofimoji autotiling; do
     ln -sfn "$venv_dir/bin/$command_name" "$LOCAL_BIN_DIR/$command_name"
   done
   log "Python rice tools installed and linked in $LOCAL_BIN_DIR."
@@ -441,8 +414,10 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
       install_apt_packages rofi
     fi
 
-    if prompt_yes_no "Install volume and media control tools (wireplumber playerctl)" "y"; then
-      install_apt_packages wireplumber playerctl
+    # pactl (pulseaudio-utils) drives the event-driven eww volume slider, also
+    # on PipeWire systems.
+    if prompt_yes_no "Install volume and media control tools (wireplumber playerctl pulseaudio-utils)" "y"; then
+      install_apt_packages wireplumber playerctl pulseaudio-utils
     fi
 
     if prompt_yes_no "Install brightness control (light)" "y"; then
@@ -465,9 +440,14 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
       install_greenclip
     fi
 
-    if prompt_yes_no "Install flashfocus, i3-resurrect, rofimoji and autotiling via pip" "y"; then
-      install_apt_packages python3-venv
+    # xdo: i3-resurrect needs it to restore onto a workspace that has windows.
+    if prompt_yes_no "Install i3-resurrect, rofimoji and autotiling via pip" "y"; then
+      install_apt_packages python3-venv xdo
       install_pip_tools
+    fi
+
+    if prompt_yes_no "Install Feral GameMode (quiet desktop while gaming)" "y"; then
+      install_apt_packages gamemode
     fi
 
     # Neither of the extra packages is pulled in by kde-spectacle, and both are
@@ -484,9 +464,10 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
       picom \
       dunst jq xclip imagemagick ffmpeg \
       rofi \
-      wireplumber playerctl \
+      wireplumber playerctl pulseaudio-utils \
       light \
-      python3-venv \
+      python3-venv xdo \
+      gamemode \
       network-manager-gnome
 
     install_nerd_font
@@ -503,9 +484,8 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
   fi
 
   log "Notes:"
-  log "- The installer tries to initialize the i3-alternating-layout submodule automatically when needed."
   log "- i3lock-color must be installed manually (fork of i3lock)."
-  log "- i3status-rs must be installed manually."
+  log "- i3status-rs must be built manually, with --features pipewire for the privacy block (see README)."
   log "- Brave/Chrome must be installed manually."
   log "- eww (widgets) must be built manually: sudo apt install libgtk-3-dev libgtk-layer-shell-dev libdbusmenu-gtk3-dev"
 fi
@@ -521,22 +501,16 @@ fi
 if [[ "$APPLY_I3" == "true" ]]; then
   install_file "$SCRIPT_DIR/i3wm/config" "$CONFIG_DIR/i3/config"
 
-  # The helper scripts (lock screen, OSDs, dropdown terminal, wallpapers) are
-  # installed unconditionally: they must not depend on an optional submodule.
-  ensure_i3_alternating_layout_submodule || \
-    log "Note: the i3-alternating-layout submodule is unavailable. It is superseded by autotiling anyway."
-
   install_dir "$SCRIPT_DIR/i3wm/scripts" "$CONFIG_DIR/i3/scripts"
-  chmod +x "$CONFIG_DIR/i3/scripts/"*.sh
-  if [[ -f "$CONFIG_DIR/i3/scripts/i3-alternating-layout/alternating_layouts.py" ]]; then
-    chmod +x "$CONFIG_DIR/i3/scripts/i3-alternating-layout/alternating_layouts.py"
-  fi
+  chmod +x "$CONFIG_DIR/i3/scripts/"*.sh "$CONFIG_DIR/i3/scripts/"*.py
   log "i3 scripts updated."
 
-  # flashfocus and eww configs (harmless when the tools are not installed)
-  install_file "$SCRIPT_DIR/flashfocus/flashfocus.yml" "$CONFIG_DIR/flashfocus/flashfocus.yml"
+  # eww and GameMode configs (harmless when the tools are not installed).
+  # gamemode.ini only adds the [custom] hooks (gamemode-hook.sh); gamemode's
+  # built-in defaults stay in effect for everything else.
   install_dir "$SCRIPT_DIR/eww" "$CONFIG_DIR/eww"
-  chmod +x "$SCRIPT_DIR/eww/scripts/volume.sh"
+  chmod +x "$SCRIPT_DIR/eww/scripts/"*.sh
+  install_file "$SCRIPT_DIR/gamemode/gamemode.ini" "$CONFIG_DIR/gamemode.ini"
 fi
 
 if [[ "$INTERACTIVE" == "true" ]]; then
