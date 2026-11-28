@@ -486,6 +486,8 @@ The `wallpaper-slideshow.sh` script (in `~/.config/i3/scripts/`) uses feh to cha
 
 **Per-theme wallpapers:** create a sub-folder named after a theme (for example `~/Pictures/desktop background/nord/`) and, while that theme is active, the slideshow only draws from it. `theme-switcher.sh` asks the slideshow for a new picture right after a switch, so the wallpaper changes together with the colours. Themes without a folder (or with an empty one) keep using the whole collection. The folder can hold symlinks instead of copies (`ln -s ../picture.png nord/`), so one picture can belong to several themes.
 
+The bundled collection in `desktop-wallpapers/` already ships this way: one folder per theme (`catppuccin`, `dracula`, `gruvbox`, `nord`, `tokyo-night`) with The Lord of the Rings, Game of Thrones, Narnia, Studio Ghibli and anime-scenery art picked to match each palette, all 1920x1080. The artwork belongs to its authors: [credits.md](credits.md) lists the artist and source of every picture. Each file name also ends with its source ID (`https://wallhaven.cc/w/<id>`; the two `narnia-wardrobe*` files are DeviantArt deviations).
+
 Place your wallpapers in this directory to activate the slideshow. Press `$mod+F5` (or send `SIGUSR1` to the script) to skip to the next one without waiting for the interval.
 
 ---
@@ -618,3 +620,9 @@ When the last game exits, all three return to the state saved at start — a DND
 ### SPF
 
 ![SPF](./assets/img/spf.png)
+
+---
+
+## Credits
+
+The wallpapers are the work of their artists and of the rights holders of the films, series, books and games they show. [credits.md](credits.md) lists the artist and source of every picture.
